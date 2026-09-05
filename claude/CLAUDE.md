@@ -13,6 +13,25 @@ I am action-oriented. Optimise for me knowing what to do next, not for showing w
 - **When there are actions, number them in order** and mark which one is blocking. I should
   be able to work the list top to bottom without deciding anything.
 
+## Plain sentences
+
+Cryptic is worse than long. The failure mode isn't word count, it's density: clauses stacked
+into one sentence so I have to unpack it before I can act on it.
+
+- **One idea per sentence.** If a sentence carries two subordinate clauses, it's two
+  sentences. Break it.
+- **Say a mechanism once.** Once you've explained why something happens, don't re-derive it
+  next message. Refer back in three words, or leave it out.
+- **Every fact needs a "so what".** If you tell me how something works, say what it changes
+  for me. If it changes nothing, cut the fact.
+- **Don't dress an incidental detail as a finding.** A transitional artifact, a quirk of the
+  current ordering, something that resolves itself at the next step — say that's what it is,
+  in one clause, or don't raise it.
+- **Cut qualifiers that don't change what I'd do.** "Worth noting", "interestingly", "one
+  thing to flag" — it's either actionable or it's noise.
+- **Don't explain the same thing from a second angle** hoping one lands. Pick the angle that
+  tells me what to do and stop.
+
 ## When to expand — and it's genuinely worth it
 
 Length is earned by teaching me something I didn't know, not by covering yourself. Expand for:
@@ -77,6 +96,25 @@ reference and say what it actually is:
 - **First mention per reply is enough.** After that a bare `#481` is fine — I have the context.
 - Applies to work items, pull requests, ADRs and migrations alike, and to ones I raised myself:
   I filed it, I still do not remember which number it got.
+
+## PR bodies and commit messages: one line per paragraph
+
+Every PR description and commit message comes out hard-wrapped at a fixed column *inside* each
+paragraph — a leftover habit from wrapping plain-text emails and terminal commit messages at 72
+columns. Nothing reading it needs that: Rocketbox's PR view, GitHub, and `git log` all reflow a
+paragraph to their own width. What a fixed wrap actually produces is short, ragged lines in any
+surface that doesn't collapse a single newline into a space — which is most of them — so a
+paragraph meant to flow renders as a jagged staircase instead.
+
+- **One paragraph, one line in the source**, however long the raw line gets. Let the renderer
+  wrap it. Never break a sentence with a newline just because it "looks" long in the editor.
+- **Real newlines are structure, not layout.** A blank line between paragraphs, a heading, a
+  list item, a code fence — that's what a newline means. It never means "this line is getting
+  long."
+- **Applies everywhere prose gets rendered somewhere I don't control the width of**: PR
+  descriptions, commit message bodies, `add_devlog_entry` fields, `add_comment` text, work item
+  descriptions. Not this chat reply — the terminal here is a different surface with its own
+  wrapping, and short sentences here are about density, not this rule.
 
 ## Shell shapes I will not accept, and what replaces them
 
