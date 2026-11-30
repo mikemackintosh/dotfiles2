@@ -109,6 +109,7 @@ dot_plugins=(
     "keybind"
     "op"
     "kube"
+    "doctl"
     "docker"
     "private"
     "zupershell"

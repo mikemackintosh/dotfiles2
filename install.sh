@@ -938,6 +938,14 @@ check() {
     else
         warn "$SOPS_DETAIL"; failed=1
     fi
+    # zsh/doctl.zsh never reads this file; a token in it is a leftover from
+    # `doctl auth init`.
+    local doctl_cfg="$HOME/Library/Application Support/doctl/config.yaml"
+    if grep -qE "dop_v1_[0-9a-f]{20,}|^access-token:[[:space:]]*[^[:space:]\"']" "$doctl_cfg" 2>/dev/null; then
+        warn "doctl token on disk — revoke it, then blank access-token in $doctl_cfg"; failed=1
+    else
+        ok "no doctl token on disk"
+    fi
 
     step "Container runtime"
     # Half of bin/ is containerized: claude-in-docker, git-review, git-feature,

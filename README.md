@@ -717,6 +717,24 @@ KUBE_CLUSTERS=(edge Infra/k8s-edge)
 alias kprod='kuse acme-prod'
 ```
 
+### `doctl` — DigitalOcean CLI with its token from 1Password (`zsh/doctl.zsh`)
+
+`doctl` is a function that reads the API token from 1Password on every call and
+hands it to the real binary as a config file on a pipe (`--config /dev/fd/N`).
+The token is never on disk, never in the environment and never on argv, so
+exec telemetry (EDR) has nothing to record. `doctl auth` is refused: `auth
+init` is what writes a token to disk.
+
+One-time, per account: create a token in the DigitalOcean console and paste it
+into a 1Password item `dcs-doctl` in vault `Employee`, field `credential`. A
+different item is `DOCTL_OP_REF=op://<vault>/<item>/<field>` in
+`~/.private/`. Per machine there is nothing to do beyond `install.sh`;
+`install.sh --check` fails if a token is sitting in
+`~/Library/Application Support/doctl/config.yaml`.
+
+It is a zsh function, so a bash script or Makefile that calls `doctl` gets the
+bare binary with no token and fails with "access token is required".
+
 ## Prompt
 
 Pure-zsh powerline prompt with four independent, persisted knobs. A theme

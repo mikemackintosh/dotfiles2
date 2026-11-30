@@ -22,6 +22,7 @@ brew "sops"                      # per-cluster secrets; key via SOPS_AGE_KEY_CMD
 brew "age"                       # age-keygen for the sops-age-key 1Password field
 brew "helm"                      # kubernetes charts (k8s manifests under k8s/ in app repos)
 brew "cmctl"                     # cert-manager CLI (renew, status); kuse feeds it the cluster
+brew "doctl"                     # DigitalOcean CLI; zsh/doctl.zsh feeds it the token from 1Password
 
 # iTerm2 source builds — `make paranoid-deps` in the iTerm2 repo rebuilds its
 # prebuilt ThirdParty/ libraries and stops at the first missing tool. Its

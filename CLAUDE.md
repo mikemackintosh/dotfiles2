@@ -101,6 +101,9 @@ zsh/                                      → plugin files sourced by .zshrc
                                             with no .dockerignore
   kube.zsh                                  `k` — kubectl in Docker (+ `kconfig`,
                                             `kuse` per-cluster 1Password config)
+  doctl.zsh                                 `doctl` with its token from 1Password,
+                                            passed as a config on a pipe (not
+                                            env/argv — EDR records those)
   op.zsh                                     wraps `op` to auto-`op signin`
                                             (with retries) when the session died
   ssh-agent.zsh                             pins SSH_AUTH_SOCK to 1Password's
