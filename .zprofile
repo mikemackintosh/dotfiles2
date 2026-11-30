@@ -15,3 +15,7 @@ unset _brew
 # Added by Docker Desktop's installer with a hardcoded /Users/<you> path;
 # rewritten to $HOME so the file still works on another machine.
 [ -d "$HOME/.docker/bin" ] && export PATH="$PATH:$HOME/.docker/bin"
+
+# rustup/cargo, installed by install.sh with --no-modify-path so rustup-init
+# doesn't append its own `. "$HOME/.cargo/env"` line to this file.
+[ -d "$HOME/.cargo/bin" ] && export PATH="$HOME/.cargo/bin:$PATH"

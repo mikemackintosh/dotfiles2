@@ -23,6 +23,18 @@ brew "age"                       # age-keygen for the sops-age-key 1Password fie
 brew "helm"                      # kubernetes charts (k8s manifests under k8s/ in app repos)
 brew "cmctl"                     # cert-manager CLI (renew, status); kuse feeds it the cluster
 
+# iTerm2 source builds — `make paranoid-deps` in the iTerm2 repo rebuilds its
+# prebuilt ThirdParty/ libraries and stops at the first missing tool. Its
+# Makefile calls cmake and pkg-config by absolute /opt/homebrew/bin path.
+# Rust (adblock-rust, railroad_dsl) comes from install.sh's rustup step, not
+# here. Deliberately NOT python3: iTerm2's `make setup` brew-installs it, and
+# /opt/homebrew/bin/python3 would shadow the docker shim in ~/.dotfiles/bin.
+brew "cmake"                     # libssh2, libgit2
+brew "pkg-config"                # libsixel configure (only warns without it)
+brew "automake"                  # autotools-based deps
+brew "gettext"                   # envsubst, used by tools/copy_shell_integration.sh
+cask "sf-symbols" unless File.exist?("/Applications/SF Symbols.app")  # SFSymbolEnum generator reads its metadata
+
 # zsh enhancements — .zshrc sources these from /opt/homebrew/share
 brew "zsh-autosuggestions"
 brew "zsh-syntax-highlighting"

@@ -35,6 +35,7 @@ list at the end, with the exact command to finish it.
 ~/.dotfiles/install.sh --no-macos        # bootstrap without the system prefs
 ~/.dotfiles/install.sh links             # symlinks only
 ~/.dotfiles/install.sh brew              # Homebrew + Brewfile only
+~/.dotfiles/install.sh rust              # rustup + stable toolchain into ~/.cargo
 ~/.dotfiles/install.sh macos             # system prefs only
 ~/.dotfiles/install.sh ssh               # re-check 1Password agent + signing
 ~/.dotfiles/install.sh fda               # open Full Disk Access for this terminal

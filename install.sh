@@ -10,6 +10,7 @@
 #   install.sh --no-macos       bootstrap, but skip the system prefs
 #   install.sh links            symlinks only
 #   install.sh brew             Homebrew + Brewfile only
+#   install.sh rust             rustup + stable toolchain into ~/.cargo only
 #   install.sh macos            system prefs only (bin/macos-defaults)
 #   install.sh fda              open the Full Disk Access pane for this terminal
 #   install.sh identity [ARGS]  pick signing/push keys from 1Password (bin/git-identity)
@@ -422,6 +423,33 @@ do_brew() {
     fi
 }
 
+# --------------------------------------------------------------- rust
+
+# Rust via rustup, into ~/.cargo. Not a Brewfile entry: brew's rustup is
+# keg-only and puts nothing on PATH, and iTerm2's Makefile looks for rustup
+# in ~/.cargo/bin by name (paranoid-deps builds adblock-rust and
+# railroad_dsl with it). --no-modify-path because .zprofile is a symlink into
+# this repo and already adds ~/.cargo/bin; letting rustup-init append its own
+# line would dirty the repo. Downloaded, then run — not `curl | sh`, whose
+# exit status would be sh's, hiding a failed download.
+do_rust() {
+    step "Rust toolchain"
+    local rustup="$HOME/.cargo/bin/rustup"
+    if [[ -x $rustup ]]; then
+        ok "rustup at $rustup"
+        return 0
+    fi
+    info "Installing rustup with the stable toolchain..."
+    local init="${TMPDIR:-/tmp}/rustup-init.$$"
+    if curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o "$init" \
+        && sh "$init" -y --no-modify-path --default-toolchain stable; then
+        ok "rustup at $rustup"
+    else
+        todo "rustup install failed. Re-run: $DOTFILES/install.sh rust"
+    fi
+    rm -f "$init"
+}
+
 # -------------------------------------------------------------- links
 
 link() {
@@ -824,6 +852,14 @@ check() {
         failed=1
     fi
 
+    step "Rust toolchain"
+    if [[ -x $HOME/.cargo/bin/rustup ]]; then
+        ok "rustup at $HOME/.cargo/bin/rustup"
+    else
+        warn "rustup missing — run: $DOTFILES/install.sh rust"
+        failed=1
+    fi
+
     step "Git identity"
     local priv="$HOME/.private/gitconfig"
     if [[ -f "$HOME/.config/1Password/ssh/agent.toml" ]]; then
@@ -1034,6 +1070,8 @@ main() {
         --check|-c|doctor) check; exit $? ;;
         links)             preflight; do_links; summary; exit 0 ;;
         brew)              preflight; do_brew;  summary; exit 0 ;;
+        # No preflight: rustup installs into ~/.cargo and needs no sudo.
+        rust)              do_rust; summary; exit 0 ;;
         macos)             exec "$DOTFILES/bin/macos-defaults" ;;
         # No preflight: this step touches nothing and needs no sudo.
         ssh)               do_ssh; summary; exit 0 ;;
@@ -1042,11 +1080,12 @@ main() {
         identity)          exec "$DOTFILES/bin/git-identity" "${@:2}" ;;
         --no-macos)        run_macos=0 ;;
         "")                ;;
-        *) die "Usage: $0 [--check|--no-macos|links|brew|macos|ssh|fda|launchagents|identity]" ;;
+        *) die "Usage: $0 [--check|--no-macos|links|brew|rust|macos|ssh|fda|launchagents|identity]" ;;
     esac
 
     preflight
     do_brew          # first: everything below wants git, dockutil, zsh
+    do_rust
     do_links
     do_gitidentity
     do_ssh

@@ -1,5 +1,18 @@
 {
-  "model": "opus",
+  "permissions": {
+    "allow": [
+      "Bash(git commit)",
+      "Bash(git commit *)",
+      "Bash(git push)",
+      "Bash(git push *)",
+      "mcp__mcplocker"
+    ],
+    "deny": [
+      "Bash(gh)",
+      "Bash(gh *)"
+    ]
+  },
+  "model": "fable",
   "enableAllProjectMcpServers": true,
   "hooks": {
     "SessionStart": [
@@ -43,18 +56,5 @@
   "tui": "fullscreen",
   "skipWorkflowUsageWarning": true,
   "theme": "dark",
-  "agentPushNotifEnabled": true,
-  "permissions": {
-    "allow": [
-      "Bash(git commit)",
-      "Bash(git commit *)",
-      "Bash(git push)",
-      "Bash(git push *)",
-      "mcp__mcplocker"
-    ],
-    "deny": [
-      "Bash(gh)",
-      "Bash(gh *)"
-    ]
-  }
+  "agentPushNotifEnabled": true
 }
