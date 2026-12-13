@@ -10,6 +10,11 @@
 #   git-identity overlay [DIR]       identity for repos under DIR (includeIf gitdir:)
 #   git-identity status              audit, no prompts; exit 1 on problems
 #   git-identity list                what the agent offers right now
+#   git-identity push                store ~/.private/gitconfig as a 1Password document
+#   git-identity pull                write ~/.private/gitconfig from that document
+#
+# push/pull use the document "dotfiles-gitconfig" in op's default vault;
+# override with GIT_IDENTITY_ITEM / GIT_IDENTITY_VAULT.
 #
 # Example:
 #   git-identity overlay ~/go/src/github.com/your-org/
@@ -813,12 +818,91 @@ cmd_pick() {   # SCOPE [DIR]
     fi
 }
 
+# --------------------------------------------------------------- sync
+
+# The base file as a 1Password Document, so a new machine pulls it instead
+# of rebuilding it by hand. Same public material as the file itself.
+SYNC_TITLE="${GIT_IDENTITY_ITEM:-dotfiles-gitconfig}"
+SYNC_VAULT=()
+[[ -z ${GIT_IDENTITY_VAULT:-} ]] || SYNC_VAULT=(--vault "$GIT_IDENTITY_VAULT")
+SYNC_ID=""
+
+sync_find() {   # -> SYNC_ID, empty when the document does not exist yet
+    command -v op >/dev/null 2>&1 || die "no op CLI"
+    command -v jq >/dev/null 2>&1 || die "no jq"
+    # ${a[@]+…}: bash 3.2 treats an empty array as unset under set -u.
+    if ! command op item list --categories Document --format json ${SYNC_VAULT[@]+"${SYNC_VAULT[@]}"} >"$TMP/docs.json" 2>"$TMP/op.err"; then
+        die "op item list failed: $(tail -n1 "$TMP/op.err") — unlock 1Password, or run: eval \$(op signin)"
+    fi
+    jq -r --arg t "$SYNC_TITLE" '.[] | select(.title == $t) | .id' "$TMP/docs.json" >"$TMP/docs.ids" 2>"$TMP/op.err" \
+        || die "could not parse op output: $(tail -n1 "$TMP/op.err")"
+    local n; n=$(grep -c . "$TMP/docs.ids" || true)
+    (( n <= 1 )) || die "$n documents titled \"$SYNC_TITLE\" — delete the extras, or set GIT_IDENTITY_VAULT"
+    SYNC_ID=$(head -n1 "$TMP/docs.ids")
+}
+
+sync_fetch() {   # -> $TMP/remote
+    command op document get "$SYNC_ID" ${SYNC_VAULT[@]+"${SYNC_VAULT[@]}"} >"$TMP/remote" 2>"$TMP/op.err" \
+        || die "op document get failed: $(tail -n1 "$TMP/op.err")"
+}
+
+cmd_push() {
+    [[ -f $BASE_FILE ]] || die "no $BASE_FILE to push — run: git-identity base"
+    git config --file "$BASE_FILE" --list >/dev/null 2>"$TMP/parse.err" \
+        || die "$BASE_FILE does not parse: $(tail -n1 "$TMP/parse.err")"
+    sync_find
+    if [[ -z $SYNC_ID ]]; then
+        command op document create "$BASE_FILE" --title "$SYNC_TITLE" --file-name gitconfig ${SYNC_VAULT[@]+"${SYNC_VAULT[@]}"} >/dev/null 2>"$TMP/op.err" \
+            || die "op document create failed: $(tail -n1 "$TMP/op.err")"
+        ok "created 1Password document \"$SYNC_TITLE\" from $BASE_FILE"
+        return 0
+    fi
+    sync_fetch
+    if cmp -s "$TMP/remote" "$BASE_FILE"; then
+        ok "1Password document \"$SYNC_TITLE\" already matches $BASE_FILE"
+        return 0
+    fi
+    diff -u -L "1Password: $SYNC_TITLE" -L "$BASE_FILE" "$TMP/remote" "$BASE_FILE" || true
+    confirm "Replace the 1Password copy with this machine's file?" n || die "left the 1Password copy alone"
+    command op document edit "$SYNC_ID" "$BASE_FILE" --file-name gitconfig ${SYNC_VAULT[@]+"${SYNC_VAULT[@]}"} >/dev/null 2>"$TMP/op.err" \
+        || die "op document edit failed: $(tail -n1 "$TMP/op.err")"
+    ok "updated 1Password document \"$SYNC_TITLE\""
+}
+
+cmd_pull() {
+    sync_find
+    [[ -n $SYNC_ID ]] || die "no 1Password document titled \"$SYNC_TITLE\" — run: git-identity push on a machine that has the file"
+    sync_fetch
+    git config --file "$TMP/remote" --list >/dev/null 2>"$TMP/parse.err" \
+        || die "the 1Password copy does not parse as a git config — left $BASE_FILE alone"
+    # The signer is an absolute path on the machine that pushed.
+    local prog; prog="$(git config --file "$TMP/remote" --get gpg.ssh.program || true)"
+    case $prog in
+        "$SIGN_PROG") ;;
+        */git-ssh-sign) git_set "$TMP/remote" gpg.ssh.program "$SIGN_PROG" ;;
+    esac
+    if [[ -f $BASE_FILE ]]; then
+        if cmp -s "$TMP/remote" "$BASE_FILE"; then
+            ok "$BASE_FILE already matches 1Password document \"$SYNC_TITLE\""
+            return 0
+        fi
+        diff -u -L "$BASE_FILE" -L "1Password: $SYNC_TITLE" "$BASE_FILE" "$TMP/remote" || true
+        confirm "Replace $BASE_FILE with the 1Password copy?" n || die "left $BASE_FILE alone"
+    fi
+    mkdir -p "$PRIV"; chmod 700 "$PRIV"
+    cp "$TMP/remote" "$BASE_FILE"; chmod 600 "$BASE_FILE"
+    ok "$BASE_FILE  from 1Password document \"$SYNC_TITLE\""
+    printf '%sNext:%s run: git-identity status\n' "$bold" "$reset"
+}
+
 case ${1:-} in
     ""|pick)        cmd_pick "" ;;
     base)           cmd_pick base ;;
     overlay)        cmd_pick overlay "${2:-}" ;;
     status)         cmd_status ;;
     list)           cmd_list ;;
+    push)           cmd_push ;;
+    pull)           cmd_pull ;;
     -h|--help|help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//' ;;
-    *)              die "usage: git-identity [base|overlay [DIR]|status|list]" ;;
+    *)              die "usage: git-identity [base|overlay [DIR]|status|list|push|pull]" ;;
 esac

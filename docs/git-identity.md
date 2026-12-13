@@ -111,6 +111,22 @@ add your real one (pointing at `~/.private/gitconfig-work`) to
 its name to `work` and fills that file rather than adding a second
 include.
 
+## Carrying the base file between machines
+
+`git-identity push` stores `~/.private/gitconfig` as the 1Password document
+`dotfiles-gitconfig` (op's default vault; `GIT_IDENTITY_ITEM` and
+`GIT_IDENTITY_VAULT` override). `git-identity pull` writes it back on another
+machine. Nothing syncs on its own: push after you edit the file, pull where
+you want the edit.
+
+Both directions show a diff and ask before replacing a side that differs, and
+refuse without a terminal to ask on. `pull` checks the document parses as a
+git config first and re-points `gpg.ssh.program` at this machine's
+`git-ssh-sign`. The signing key comes along as written; if this machine should
+sign with a different one, run `git-identity base` after the pull. Overlay
+files (`~/.private/gitconfig-NAME`) are not carried — `status` names any the
+pulled file declares, and `git-identity overlay` recreates them.
+
 ## Requirements and fallbacks
 
 - Runs under the bash macOS ships (3.2), so it works before `brew bundle`.

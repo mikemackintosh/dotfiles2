@@ -416,7 +416,15 @@ git-identity base           # this machine: ~/.private/gitconfig + agent.toml
 git-identity overlay DIR    # repos under DIR: ~/.private/gitconfig-NAME + includeIf
 git-identity status         # what install.sh --check runs; exit 1 on trouble
 git-identity list           # what the agent offers right now
+git-identity push           # ~/.private/gitconfig → 1Password document
+git-identity pull           # 1Password document → ~/.private/gitconfig
 ```
+
+`push`/`pull` carry the base file between machines as the 1Password document
+`dotfiles-gitconfig` (`GIT_IDENTITY_ITEM`, `GIT_IDENTITY_VAULT` to override).
+Both show a diff and ask before replacing either side; `pull` re-points
+`gpg.ssh.program` at this machine's `git-ssh-sign`. Overlay files are not
+carried — `git-identity status` names any the pulled file declares.
 
 Reads the agent, never `~/.ssh`. Base mode writes `user.signingkey` as public
 text, then `agent.toml` with the push key first — an allowlist, so keys you
