@@ -28,10 +28,15 @@ gx() {
   [[ -n $_GCLOUD_CRED ]] || { command "$@"; return }
   local TMPPREFIX=${${TMPDIR:-/tmp}%/}/zsh
   () {
-    local f=$1; shift
-    local -a env=(CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$f GOOGLE_APPLICATION_CREDENTIALS=$f)
+    local f=$1 d; shift
+    # gcloud caches the minted access token in $CLOUDSDK_CONFIG/access_tokens.db
+    # (0644, valid an hour) even with the override, so its config dir is
+    # throwaway too. Costs one token mint per call.
+    d=$(mktemp -d ${TMPPREFIX}gcloud.XXXXXX) || return
+    local -a env=(CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$f GOOGLE_APPLICATION_CREDENTIALS=$f
+                  CLOUDSDK_CONFIG=$d CLOUDSDK_COMPONENT_MANAGER_DISABLE_UPDATE_CHECK=true)
     [[ -n $_GCLOUD_PROJECT ]] && env+=(CLOUDSDK_CORE_PROJECT=$_GCLOUD_PROJECT)
-    command env $env "$@"
+    { command env $env "$@" } always { rm -rf -- $d }
   } =(print -r -- "$_GCLOUD_CRED") "$@"
 }
 gcloud() { gx gcloud "$@" }
