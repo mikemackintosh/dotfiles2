@@ -8,6 +8,28 @@
 
 # --- Palettes ---------------------------------------------------------
 
+# Tokyo Night, with color assigned by meaning instead of by slot:
+#   slate   ambient    user, weather, music, clock
+#   cool    where      directory, branch
+#   hot     live creds the kuse cluster (red) and guse account (orange)
+#   mild    work       memory count, last command's duration
+#   green   power      battery
+# Left to right the fills run blue, violet, red, orange, yellow, teal, green.
+_zp_palette_night() {
+    _ZP_USER_BG='#414868';  _ZP_USER_FG='#c0caf5'
+    _ZP_DIR_BG='#7aa2f7';   _ZP_DIR_FG='#1a1b26'
+    _ZP_GIT_BG='#bb9af7';   _ZP_GIT_FG='#1a1b26'
+    _ZP_KUBE_BG='#f7768e';  _ZP_KUBE_FG='#1a1b26'
+    _ZP_GCP_BG='#ff9e64';   _ZP_GCP_FG='#1a1b26'
+    _ZP_BRAIN_BG='#e0af68'; _ZP_BRAIN_FG='#1a1b26'
+    _ZP_DUR_BG='#73daca';   _ZP_DUR_FG='#1a1b26'
+    _ZP_BATT_BG='#9ece6a';  _ZP_BATT_FG='#1a1b26'
+    _ZP_HUD_BG='#414868';   _ZP_HUD_FG='#c0caf5'
+    _ZP_TIME_BG='#414868';  _ZP_TIME_FG='#c0caf5'
+    _ZP_OK='#9ece6a'
+    _ZP_ERR='#f7768e'
+}
+
 # Rosé Pine — muted plum base, rose and gold accents. Soft, low-contrast.
 _zp_palette_rose() {
     _ZP_USER_BG='#eb6f92';  _ZP_USER_FG='#191724'

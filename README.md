@@ -792,6 +792,7 @@ prompt-density lean        # full | lean | zen
 |---|---|---|
 | `zush` | warm coral/peach (default) | chevron |
 | `tokyo` | Tokyo Night Storm, cool | chevron |
+| `night` | Tokyo Night by meaning: slate ambient, cool location, red and orange live credentials, green battery | chevron |
 | `noir` | deep indigo + cyan + crimson | chevron |
 | `princess` | sunset gradient, white text | chevron |
 | `jblab` | JetBrains navy + teal | chevron |
@@ -823,8 +824,8 @@ Brewfile.
 
 Densities: `full` is everything including the weather/battery/now-playing HUD;
 `lean` drops the HUD and keeps git, duration and clock; `zen` is user, dir,
-branch and cluster only. The cluster segment (k8s blue in every theme) appears
-while `kuse` has one loaded, so you can see what `k` will hit. A violet segment
+branch and cluster only. The cluster segment (k8s blue unless the theme recolors it) appears
+while `kuse` has one loaded, so you can see what `k` will hit. A second segment
 does the same for the `guse` account `gcloud` will run as.
 
 Adding a theme takes one function. Any `_zp_palette_<name>` in

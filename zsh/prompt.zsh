@@ -100,6 +100,9 @@ _zp_load_theme() {
     # A palette may ship its own shape/style/density. Clear them first, or
     # the previous theme's choices leak into one that declares none.
     _ZP_THEME_SHAPE= _ZP_THEME_STYLE= _ZP_THEME_DENSITY=
+    # Optional slots: a palette that leaves them empty gets the fixed colors.
+    _ZP_KUBE_BG= _ZP_KUBE_FG= _ZP_GCP_BG= _ZP_GCP_FG= _ZP_HUD_BG= _ZP_HUD_FG=
+    _ZP_BATT_BG= _ZP_BATT_FG=
     _zp_palette_$name
     _ZP_THEME=$name
     _zp_apply_shape ${_ZP_THEME_SHAPE:-chevron}
@@ -277,6 +280,9 @@ _zp_assemble() {
             *)
                 if [[ -z $prev ]]; then
                     out+="%F{$bg}${_ZP_CAP}%f"
+                elif [[ $prev == $bg ]]; then
+                    # Same fill either side: a separator in that fill would vanish.
+                    out+="%K{$bg}%F{$fg}${_ZP_THIN}%f%k"
                 else
                     out+="%K{$bg}%F{$prev}${_ZP_SEP}%f%k"
                 fi
@@ -310,13 +316,13 @@ _zp_render() {
     _zp_seg $_ZP_USER_BG $_ZP_USER_FG " %n "
     _zp_seg $_ZP_DIR_BG  $_ZP_DIR_FG  " %(3c.…/%2~.%~) "
     [[ -n $_ZP_BRANCH ]] && _zp_seg $_ZP_GIT_BG $_ZP_GIT_FG " ${_ZP_GIT} ${_ZP_BRANCH} "
-    # Which cluster k/kubectl/helm will hit. Every density, and a fixed color
-    # rather than a palette slot, so it reads the same in every theme.
+    # Which cluster k/kubectl/helm will hit. Every density. k8s blue unless the
+    # palette sets _ZP_KUBE_BG.
     [[ -n $KUBE_CLUSTER && -n $_KUBE_CFG ]] &&
-        _zp_seg '#326ce5' '#ffffff' " ${_ZP_KUBE} ${KUBE_CLUSTER//\%/%%} "
+        _zp_seg ${_ZP_KUBE_BG:-#326ce5} ${_ZP_KUBE_FG:-#ffffff} " ${_ZP_KUBE} ${KUBE_CLUSTER//\%/%%} "
     # Which account gcloud and gx will run as (guse), shown the same way.
     [[ -n $GCLOUD_ACCOUNT && -n $_GCLOUD_CRED ]] &&
-        _zp_seg '#34a853' '#ffffff' " ${_ZP_GCP} ${${GCLOUD_ACCOUNT:t}//\%/%%} "
+        _zp_seg ${_ZP_GCP_BG:-#e0af68} ${_ZP_GCP_FG:-#1a1b26} " ${_ZP_GCP} ${${GCLOUD_ACCOUNT:t}//\%/%%} "
 
     # zen keeps only who/where/which-branch/cluster. lean adds the working segments
     # but no HUD. full is everything.
@@ -326,18 +332,20 @@ _zp_render() {
     fi
 
     # HUD segments: each renders only if its helper returned data. Values
-    # are populated asynchronously (see _zp_refresh_hud). Theme-independent
-    # colors mirror the tmux pills. Double '%' so the prompt expander
-    # doesn't eat percent signs in helper output (e.g. "H:60%").
+    # are populated asynchronously (see _zp_refresh_hud). The fixed colors
+    # mirror the tmux pills; a palette that sets _ZP_HUD_BG gets one fill.
+    # Double '%' so the prompt expander doesn't eat percent signs in helper
+    # output (e.g. "H:60%").
     if [[ $_ZP_DENSITY == full ]]; then
         local music=${_ZP_HUD_MUSIC//\%/%%}
         local airpods=${_ZP_HUD_AIRPODS//\%/%%}
         local battery=${_ZP_HUD_BATTERY//\%/%%}
         local weather=${_ZP_HUD_WEATHER//\%/%%}
-        [[ -n $music   ]] && _zp_seg '#bb9af7' '#1a1b26' " ${music} "
-        [[ -n $airpods ]] && _zp_seg '#ff9e64' '#1a1b26' " 🎧 ${airpods} "
-        [[ -n $battery ]] && _zp_seg '#f7768e' '#1a1b26' " ${battery} "
-        [[ -n $weather ]] && _zp_seg '#6bb8d9' '#1a1b26' " ☁ ${weather} "
+        local hudfg=${_ZP_HUD_FG:-#1a1b26}
+        [[ -n $music   ]] && _zp_seg ${_ZP_HUD_BG:-#bb9af7} $hudfg " ${music} "
+        [[ -n $airpods ]] && _zp_seg ${_ZP_HUD_BG:-#ff9e64} $hudfg " 🎧 ${airpods} "
+        [[ -n $battery ]] && _zp_seg ${_ZP_BATT_BG:-${_ZP_HUD_BG:-#f7768e}} ${_ZP_BATT_FG:-$hudfg} " ${battery} "
+        [[ -n $weather ]] && _zp_seg ${_ZP_HUD_BG:-#6bb8d9} $hudfg " ☁ ${weather} "
     fi
 
     [[ $_ZP_DENSITY != zen ]] && _zp_seg $_ZP_TIME_BG $_ZP_TIME_FG " ${_ZP_CLOCK} %* "
