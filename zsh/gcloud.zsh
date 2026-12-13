@@ -1,6 +1,7 @@
 # gcloud.zsh — gcloud against the account `guse` loaded into this shell.
 #
-#   guse acme          load gcloud-acme from 1Password
+#   guse Infra/acme    load op://Infra/gcloud-acme from 1Password
+#   guse acme          the same, from $GCLOUD_OP_VAULT (default: Personal)
 #   gcloud projects list
 #   gx terraform plan  anything else that needs the credential (ADC)
 #   guse               print the active account
@@ -11,15 +12,12 @@
 # long as the command. Nothing is written to gcloud's own credential store,
 # so there is no `gcloud auth login` state to leak between shells.
 #
-# Item: gcloud-<name> in $GCLOUD_OP_VAULT (default: Personal), with fields
+# Item: gcloud-<name> in the vault, with fields
 #   credential   a credential JSON (service-account key, or the authorized_user
 #                file `gcloud auth application-default login` writes)
 #   project      optional default project
-# Items elsewhere go in ~/.private/*.zsh, as a vault or vault/item:
-#   GCLOUD_ACCOUNTS=(acme Infra/gcp-acme)
 
 : ${GCLOUD_OP_VAULT:=Personal}
-typeset -gA GCLOUD_ACCOUNTS
 
 # gcloud reads CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE; terraform and the Google
 # SDKs read GOOGLE_APPLICATION_CREDENTIALS instead, so gx sets both.
@@ -51,7 +49,9 @@ guse() {
     unset _GCLOUD_CRED _GCLOUD_PROJECT GCLOUD_ACCOUNT
     return
   fi
-  [[ $name =~ '^[A-Za-z0-9._-]+$' ]] || { print -u2 "guse: bad name '$name'"; return 2 }
+  [[ $name =~ '^([^/]+/)?[A-Za-z0-9._-]+$' ]] || { print -u2 "usage: guse [<vault>/]<name>"; return 2 }
+  local vault=$GCLOUD_OP_VAULT item=gcloud-${name:t}
+  [[ $name == */* ]] && vault=${name:h}
   if ! command -v op &>/dev/null; then
     print -u2 "guse: 1Password CLI (op) not found"
     return 127
@@ -60,10 +60,6 @@ guse() {
     print -u2 "guse: 1Password CLI is not signed in — unlock 1Password, or run: eval \$(op signin)"
     return 1
   fi
-
-  local ref=${GCLOUD_ACCOUNTS[$name]:-$GCLOUD_OP_VAULT}
-  local vault=${ref%%/*} item=gcloud-$name
-  [[ $ref == */* ]] && item=${ref#*/}
 
   local cred rc=0
   cred=$(command op read "op://$vault/$item/credential") || rc=$?
@@ -75,8 +71,5 @@ guse() {
 
   typeset -g _GCLOUD_CRED=$cred
   typeset -g _GCLOUD_PROJECT=$(command op read "op://$vault/$item/project" 2>/dev/null)
-  export GCLOUD_ACCOUNT=$name
+  export GCLOUD_ACCOUNT=$vault/${name:t}
 }
-
-_guse() { compadd -- - ${(k)GCLOUD_ACCOUNTS} }
-(( $+functions[compdef] )) && compdef _guse guse

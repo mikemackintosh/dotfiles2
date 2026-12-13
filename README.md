@@ -669,20 +669,19 @@ keeps it in memory. Run it with `kx`: `kx ./script.sh`.
 
 ### `guse` — gcloud with a credential from 1Password (`zsh/gcloud.zsh`)
 
-`guse <name>` loads the `credential` field of the `gcloud-<name>` item
-(vault `$GCLOUD_OP_VAULT`, default Personal) into **this shell only**. It is
-independent of `kuse`.
+`guse <vault>/<name>` loads `op://<vault>/gcloud-<name>/credential` into
+**this shell only**. A bare `guse <name>` uses `$GCLOUD_OP_VAULT` (default
+Personal). There is no map to maintain. It is independent of `kuse`.
 
 ```sh
-guse acme                     # load; `guse` prints the active one, `guse -` forgets
+guse Infra/acme               # load; `guse` prints the active one, `guse -` forgets
 gcloud projects list
 gx terraform plan             # anything else that needs the credential
 ```
 
 `credential` is a credential JSON: a service-account key, or the
 `authorized_user` file `gcloud auth application-default login` writes. An
-optional `project` field becomes the default project. An item that lives
-elsewhere goes in `~/.private/*.zsh`: `GCLOUD_ACCOUNTS=(acme Infra/gcp-acme)`.
+optional `project` field becomes the default project.
 
 #### `kuse` + `kclusters` — per-cluster kubeconfig from 1Password
 
@@ -811,7 +810,8 @@ Brewfile.
 Densities: `full` is everything including the weather/battery/now-playing HUD;
 `lean` drops the HUD and keeps git, duration and clock; `zen` is user, dir,
 branch and cluster only. The cluster segment (k8s blue in every theme) appears
-while `kuse` has one loaded, so you can see what `k` will hit.
+while `kuse` has one loaded, so you can see what `k` will hit. A green segment
+does the same for the `guse` account `gcloud` will run as.
 
 Adding a theme takes one function. Any `_zp_palette_<name>` in
 `zsh/prompt-themes.zsh` is discovered by name — no list to update. It may set

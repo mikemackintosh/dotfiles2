@@ -149,13 +149,14 @@ typeset -g _ZP_CLOCK=$''  # fa-clock-o
 typeset -g _ZP_BRAIN=$''  # fa-bookmark
 typeset -g _ZP_TIMER=$''  # fa-hourglass-half — last cmd duration
 typeset -g _ZP_KUBE=$'\U000F10FE'  # md-kubernetes — kuse cluster
+typeset -g _ZP_GCP=$'\U000F11F6'   # md-google_cloud — guse account
 
 # Caps and separators now come from the shape (prompt-themes.zsh); these are
 # the per-segment icons. Stashed so the ascii shape can swap them out and
 # every other shape can put them back.
 typeset -g _ZP_ICON_GIT=$_ZP_GIT _ZP_ICON_CLOCK=$_ZP_CLOCK
 typeset -g _ZP_ICON_BRAIN=$_ZP_BRAIN _ZP_ICON_TIMER=$_ZP_TIMER
-typeset -g _ZP_ICON_KUBE=$_ZP_KUBE
+typeset -g _ZP_ICON_KUBE=$_ZP_KUBE _ZP_ICON_GCP=$_ZP_GCP
 _zp_init_theme
 
 # Command-duration timing: preexec captures start, precmd computes elapsed.
@@ -313,6 +314,9 @@ _zp_render() {
     # rather than a palette slot, so it reads the same in every theme.
     [[ -n $KUBE_CLUSTER && -n $_KUBE_CFG ]] &&
         _zp_seg '#326ce5' '#ffffff' " ${_ZP_KUBE} ${KUBE_CLUSTER//\%/%%} "
+    # Which account gcloud and gx will run as (guse), shown the same way.
+    [[ -n $GCLOUD_ACCOUNT && -n $_GCLOUD_CRED ]] &&
+        _zp_seg '#34a853' '#ffffff' " ${_ZP_GCP} ${${GCLOUD_ACCOUNT:t}//\%/%%} "
 
     # zen keeps only who/where/which-branch/cluster. lean adds the working segments
     # but no HUD. full is everything.
