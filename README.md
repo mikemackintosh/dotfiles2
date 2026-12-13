@@ -65,6 +65,9 @@ step is useless until the one above it is true:
    instead: `cp gitconfig.private.example ~/.private/gitconfig` and fill in
    `user.name`, `user.email`, `user.signingkey` (the **public** key text),
    leaving `gpg.ssh.program` on `bin/git-ssh-sign` with an absolute path.
+   **Not your first machine?** Run `git-identity pull` first: it restores
+   `~/.private/gitconfig` from 1Password, hand-added rewrites included, and
+   `base` then only adds `agent.toml` and `allowed_signers`.
 4. **`cp ssh-config.example ~/.ssh/config && chmod 600 ~/.ssh/config`**. Key
    order comes from `agent.toml`, so no per-host pin is needed; the example
    keeps a commented `Host github.com` block for the rare case it is.
@@ -100,6 +103,17 @@ Commits are SSH-signed with a key held in 1Password (no private key on disk).
 `install.sh` derives `~/.config/git/allowed_signers` from `user.email` and
 `user.signingkey`; without it `git log --show-signature` reports
 `Unable to open allowed keys file` and shows good signatures as untrusted.
+
+The file is per-machine, so a copy is kept in 1Password as the document
+`dotfiles-gitconfig`. Nothing syncs on its own:
+
+```sh
+git-identity push    # after editing ~/.private/gitconfig on this machine
+git-identity pull    # on every other machine, to pick the edit up
+```
+
+Both show a diff and ask before replacing anything. Recipes for a new machine
+and for two diverged copies: [`docs/git-identity.md`](docs/git-identity.md#carrying-the-base-file-between-machines).
 
 Two things GitHub needs, and they are separate entries even for one key:
 the key registered as an **Authentication key** to push, and as a **Signing
@@ -810,7 +824,7 @@ Brewfile.
 Densities: `full` is everything including the weather/battery/now-playing HUD;
 `lean` drops the HUD and keeps git, duration and clock; `zen` is user, dir,
 branch and cluster only. The cluster segment (k8s blue in every theme) appears
-while `kuse` has one loaded, so you can see what `k` will hit. A green segment
+while `kuse` has one loaded, so you can see what `k` will hit. A violet segment
 does the same for the `guse` account `gcloud` will run as.
 
 Adding a theme takes one function. Any `_zp_palette_<name>` in

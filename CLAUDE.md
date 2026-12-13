@@ -37,7 +37,9 @@ bin/                                      → user scripts (on $PATH)
   git-review                                local PR review via /tmp + containerized claude
   git-feature                               new feature/bug branch + containerized claude in tmux
   git-identity                              picker: which 1Password key signs/pushes,
-                                            per machine (agent.toml) or per repo path
+                                            per machine (agent.toml) or per repo path;
+                                            push/pull keeps ~/.private/gitconfig in
+                                            a 1Password document
   pr-spin                                   back-compat symlink → git-feature
   claude-in-docker                          runs claude with narrow host mounts (safe --dangerously-*)
   kclusters                                 sync kube-* 1Password items into the

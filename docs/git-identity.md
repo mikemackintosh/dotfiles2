@@ -119,6 +119,35 @@ include.
 machine. Nothing syncs on its own: push after you edit the file, pull where
 you want the edit.
 
+**After editing the file** (a new `insteadOf` rewrite, an alias, an
+`includeIf`):
+
+```sh
+git-identity push           # shows the diff against 1Password, asks, stores
+```
+
+**On another machine that already has the file:**
+
+```sh
+git-identity pull           # shows the diff against the local file, asks, writes
+```
+
+**On a new machine**, pull before `base`, so `base` only fills in what the
+document cannot carry (`agent.toml`, `allowed_signers`) and keeps the rest:
+
+```sh
+git-identity pull
+git-identity base           # skip the pull and this starts from the bare template
+git-identity status
+```
+
+`pull` needs the `op` CLI signed in (`op whoami`), which is separate from the
+SSH agent — see step 8 of the README's post-install list for the setting.
+
+If two machines were edited since the last push, neither command merges. Pull
+on one, answer no at the diff, copy the lines you want across by hand, then
+push.
+
 Both directions show a diff and ask before replacing a side that differs, and
 refuse without a terminal to ask on. `pull` checks the document parses as a
 git config first and re-points `gpg.ssh.program` at this machine's

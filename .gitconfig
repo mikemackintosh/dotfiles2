@@ -142,7 +142,8 @@
 #     path = ~/.private/gitconfig-work
 #
 # Private host URL rewrites (e.g. insteadOf for an internal git server)
-# belong there too. `git-identity overlay <dir>` writes these for you.
+# belong there too. `git-identity overlay <dir>` writes these for you, and
+# `git-identity push` / `pull` carries the file between machines via 1Password.
 
 # The signing key itself lives in ~/.private/gitconfig; only the
 # verification list is safe to commit. Must sit after [include] to win.

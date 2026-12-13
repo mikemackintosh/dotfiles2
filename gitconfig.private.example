@@ -7,6 +7,9 @@
 #
 #   cp ~/.dotfiles/gitconfig.private.example ~/.private/gitconfig
 #   $EDITOR ~/.private/gitconfig
+#
+# Already set up on another machine? `git-identity pull` restores the
+# real file from 1Password instead; `git-identity push` stores it.
 
 [user]
   name = Your Name
