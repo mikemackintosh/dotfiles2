@@ -659,6 +659,23 @@ else gets a warning.
 Rare: a script that calls kubectl itself cannot see the cluster, because kuse
 keeps it in memory. Run it with `kx`: `kx ./script.sh`.
 
+### `guse` — gcloud with a credential from 1Password (`zsh/gcloud.zsh`)
+
+`guse <name>` loads the `credential` field of the `gcloud-<name>` item
+(vault `$GCLOUD_OP_VAULT`, default Personal) into **this shell only**. It is
+independent of `kuse`.
+
+```sh
+guse acme                     # load; `guse` prints the active one, `guse -` forgets
+gcloud projects list
+gx terraform plan             # anything else that needs the credential
+```
+
+`credential` is a credential JSON: a service-account key, or the
+`authorized_user` file `gcloud auth application-default login` writes. An
+optional `project` field becomes the default project. An item that lives
+elsewhere goes in `~/.private/*.zsh`: `GCLOUD_ACCOUNTS=(acme Infra/gcp-acme)`.
+
 #### `kuse` + `kclusters` — per-cluster kubeconfig from 1Password
 
 `kube/config.tpl` is a kubeconfig whose every value is an `op://` reference, so

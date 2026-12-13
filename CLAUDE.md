@@ -104,6 +104,8 @@ zsh/                                      → plugin files sourced by .zshrc
   doctl.zsh                                 `doctl` with its token from 1Password,
                                             passed as a config on a pipe (not
                                             env/argv — EDR records those)
+  gcloud.zsh                                `guse` — gcloud credential from its own
+                                            1Password item, per shell (+ `gx`)
   op.zsh                                     wraps `op` to auto-`op signin`
                                             (with retries) when the session died
   ssh-agent.zsh                             pins SSH_AUTH_SOCK to 1Password's

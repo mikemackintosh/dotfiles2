@@ -110,6 +110,7 @@ dot_plugins=(
     "op"
     "kube"
     "doctl"
+    "gcloud"
     "docker"
     "private"
     "zupershell"
