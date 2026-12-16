@@ -156,6 +156,9 @@ source <(fzf --zsh)
 # happily resurface a stale/mistyped past command (wrong case, renamed dir,
 # etc.) with no check that it still resolves to anything real.
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+# These completions call a binary that talks to 1Password; as a ghost
+# suggestion that is an unlock prompt per keystroke. Tab still completes them.
+ZSH_AUTOSUGGEST_COMPLETION_IGNORE='(op|doctl) *'
 # Italicize the ghost text so it reads unmistakably as "not yet typed",
 # distinct from the dim-but-upright real text already on the line.
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=244,italic'

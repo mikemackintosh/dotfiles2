@@ -11,7 +11,8 @@
 doctl() {
   local ref=${DOCTL_OP_REF:-op://Employee/dcs-doctl/credential} token
   case "${1:-}" in
-    ""|version|completion|help|--help|-h) command doctl "$@"; return ;;
+    # __complete runs per keystroke; it must not read the token.
+    ""|version|completion|__complete*|help|--help|-h) command doctl "$@"; return ;;
     auth)
       print -u2 "doctl: auth is disabled, it stores the token on disk. The token comes from $ref."
       return 1 ;;

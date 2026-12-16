@@ -31,9 +31,11 @@ _op_signin_retry() {
 op() {
   # Subcommands that don't need (or must not trigger) a session: signin itself,
   # signout, account listing (works signed out — op_probe relies on it), and
-  # the trivial info flags.
+  # the trivial info flags. __complete is what _op runs on every keystroke
+  # under zsh-autosuggestions, in a pty the app has never authorized: a signin
+  # there is a Touch ID prompt per character.
   case "${1:-}" in
-    ""|signin|signout|account|--version|-v|--help|-h|help) command op "$@"; return ;;
+    ""|signin|signout|account|completion|__complete*|--version|-v|--help|-h|help) command op "$@"; return ;;
   esac
   _op_signin_retry || true   # best effort; let the real op surface any error
   command op "$@"
