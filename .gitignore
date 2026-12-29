@@ -32,3 +32,6 @@ vim/.netrwhist
 
 # Go workspace that lives inside this repo (real projects, not dotfiles)
 go/
+
+# Compiled from npm-proxy/main.go
+/bin/npm-proxy
