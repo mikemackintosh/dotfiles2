@@ -57,7 +57,7 @@ git review <url> --no-docker
 ```
 $ git review <owner>/<repo> <pr>
     │
-    ├── mkdir /tmp/git-review-<repo>-<pr>.XXXXXX
+    ├── mkdir /tmp/git-review-<repo>-<pr>.XXXXXX/<head-branch>   (pr-<pr> for a fork PR)
     ├── git clone --depth=1 <repo>
     ├── git fetch pull/<pr>/head:pr-<pr>
     ├── git checkout pr-<pr>
@@ -68,23 +68,17 @@ $ git review <owner>/<repo> <pr>
     │
     ├── pre-populate ~/.claude.json             (hasTrustDialogAccepted, MCP allow-list)
     │
-    └── tmux new-session (3 panes, see below)
+    └── tmux new-session (2 panes, see below)
           │
-          ├── pane 0  bin/claude-in-docker --workdir …   (interactive claude)
+          ├── left   bin/claude-in-docker --workdir … --prompt-file …   (interactive claude)
           │     └── docker run --rm -it --name claude-review-<workdir-suffix> …
           │
-          ├── pane 1  docker compose logs -f (retry loop)
-          │
-          └── pane 2  docker exec -it <container> bash    (shell inside container)
-
-    │  (background) tmux run-shell → wait for container, paste-buffer the
-    │               prompt file into pane 0, send Enter to submit
+          └── right  docker exec -it -w <checkout> <container> bash      (shell inside container)
 ```
 
-**Three-pane layout** (same as `git-feature`):
-- **Pane 0 (left, main)** — the wrapped claude launcher. Drops into your shell after claude exits; Ctrl-D there tears down the whole session.
-- **Pane 1 (top-right)** — `docker compose --env-file .env.review logs -f` in a retry loop.
-- **Pane 2 (bottom-right)** — `docker exec` shell inside the running claude container. Waits up to 60s for the container to appear.
+**Two-pane layout**:
+- **Left (main)** — the wrapped claude launcher. After claude exits it drops into your shell; leaving that shell offers to kill the session.
+- **Right** — `docker exec` shell inside the running claude container, started in the PR checkout. Waits up to 60s for the container to appear, and falls back to a host shell in the checkout if it never does.
 
 **`--no-docker` still works the old way** — no tmux, single terminal, claude on the host with the prompt as a positional arg. Use this when you want the fastest possible spin-up and don't need the container sandbox.
 
