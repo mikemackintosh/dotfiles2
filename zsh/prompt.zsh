@@ -319,10 +319,10 @@ _zp_render() {
     # Which cluster k/kubectl/helm will hit. Every density. k8s blue unless the
     # palette sets _ZP_KUBE_BG.
     [[ -n $KUBE_CLUSTER && -n $_KUBE_CFG ]] &&
-        _zp_seg ${_ZP_KUBE_BG:-#326ce5} ${_ZP_KUBE_FG:-#ffffff} " ${_ZP_KUBE} ${KUBE_CLUSTER//\%/%%} "
+        _zp_seg ${_ZP_KUBE_BG:-'#326ce5'} ${_ZP_KUBE_FG:-'#ffffff'} " ${_ZP_KUBE} ${KUBE_CLUSTER//\%/%%} "
     # Which account gcloud and gx will run as (guse), shown the same way.
     [[ -n $GCLOUD_ACCOUNT && -n $_GCLOUD_CRED ]] &&
-        _zp_seg ${_ZP_GCP_BG:-#e0af68} ${_ZP_GCP_FG:-#1a1b26} " ${_ZP_GCP} ${${GCLOUD_ACCOUNT:t}//\%/%%} "
+        _zp_seg ${_ZP_GCP_BG:-'#e0af68'} ${_ZP_GCP_FG:-'#1a1b26'} " ${_ZP_GCP} ${${GCLOUD_ACCOUNT:t}//\%/%%} "
 
     # zen keeps only who/where/which-branch/cluster. lean adds the working segments
     # but no HUD. full is everything.
@@ -341,11 +341,11 @@ _zp_render() {
         local airpods=${_ZP_HUD_AIRPODS//\%/%%}
         local battery=${_ZP_HUD_BATTERY//\%/%%}
         local weather=${_ZP_HUD_WEATHER//\%/%%}
-        local hudfg=${_ZP_HUD_FG:-#1a1b26}
-        [[ -n $music   ]] && _zp_seg ${_ZP_HUD_BG:-#bb9af7} $hudfg " ${music} "
-        [[ -n $airpods ]] && _zp_seg ${_ZP_HUD_BG:-#ff9e64} $hudfg " 🎧 ${airpods} "
-        [[ -n $battery ]] && _zp_seg ${_ZP_BATT_BG:-${_ZP_HUD_BG:-#f7768e}} ${_ZP_BATT_FG:-$hudfg} " ${battery} "
-        [[ -n $weather ]] && _zp_seg ${_ZP_HUD_BG:-#6bb8d9} $hudfg " ☁ ${weather} "
+        local hudfg=${_ZP_HUD_FG:-'#1a1b26'}
+        [[ -n $music   ]] && _zp_seg ${_ZP_HUD_BG:-'#bb9af7'} $hudfg " ${music} "
+        [[ -n $airpods ]] && _zp_seg ${_ZP_HUD_BG:-'#ff9e64'} $hudfg " 🎧 ${airpods} "
+        [[ -n $battery ]] && _zp_seg ${_ZP_BATT_BG:-${_ZP_HUD_BG:-'#f7768e'}} ${_ZP_BATT_FG:-$hudfg} " ${battery} "
+        [[ -n $weather ]] && _zp_seg ${_ZP_HUD_BG:-'#6bb8d9'} $hudfg " ☁ ${weather} "
     fi
 
     [[ $_ZP_DENSITY != zen ]] && _zp_seg $_ZP_TIME_BG $_ZP_TIME_FG " ${_ZP_CLOCK} %* "
