@@ -24,7 +24,7 @@
 #   git review https://github.com/owner/repo/pull/1234 --fix
 #
 # What it does:
-#   1. Shallow-clone the repo to /tmp/git-review-<repo>-<pr>.XXXX
+#   1. Shallow-clone the repo to /tmp/git-review-<repo>-<pr>.XXXX/<branch>
 #   2. Fetch the PR head ref and check it out
 #   3. Generate docker-compose.override.yml (unless --no-compose-override)
 #   4. Launch Claude — in the claude-review container by default, or on
@@ -138,24 +138,38 @@ EOF
     exit 2
 fi
 
-workdir=$(mktemp -d "/tmp/git-review-${repo}-${pr}.XXXXXX")
+# -c url....insteadOf= disables any host-level rewrite (gh:, ssh
+# coercion) so our explicit HTTPS URL is honored verbatim.
+nogitcfg=(-c "url.https://github.com/.insteadOf=" \
+          -c "url.git@github.com:.insteadOf=")
+
+# The checkout lives in a folder named after the PR's head branch, so a
+# prompt or pane title says what is being reviewed. refs/pull/N/head has
+# no name of its own: match its sha against the branch heads. A fork PR
+# (or a failed lookup) has no match and falls back to pr-N.
+refs=$(git "${nogitcfg[@]}" ls-remote "https://github.com/$owner/$repo.git" \
+    "refs/pull/$pr/head" 'refs/heads/*' 2>/dev/null) || refs=""
+head_sha=$(awk -v r="refs/pull/$pr/head" '$2 == r { print $1 }' <<<"$refs")
+pr_branch=""
+[[ -n $head_sha ]] && pr_branch=$(awk -v s="$head_sha" \
+    '$1 == s && index($2, "refs/heads/") == 1 { print substr($2, 12); exit }' <<<"$refs")
+checkout_name=$(printf '%s' "${pr_branch:-pr-$pr}" | tr -c 'A-Za-z0-9._-' '-')
+[[ $checkout_name == [A-Za-z0-9]* ]] || checkout_name="pr-$pr"
+
+tmp_root=$(mktemp -d "/tmp/git-review-${repo}-${pr}.XXXXXX")
+workdir=$tmp_root/$checkout_name
 
 # Cleanup partial workdir if we bail before handing off to tmux.
 _handoff_done=0
 _git_review_cleanup() {
     local ec=$?
     trap - EXIT INT TERM
-    if (( _handoff_done == 0 )) && [[ -d $workdir ]]; then
-        rm -rf "$workdir"
+    if (( _handoff_done == 0 )) && [[ -d $tmp_root ]]; then
+        rm -rf "$tmp_root"
     fi
     exit "$ec"
 }
 trap _git_review_cleanup EXIT INT TERM
-
-# -c url....insteadOf= disables any host-level rewrite (gh:, ssh
-# coercion) so our explicit HTTPS URL is honored verbatim.
-nogitcfg=(-c "url.https://github.com/.insteadOf=" \
-          -c "url.git@github.com:.insteadOf=")
 
 echo "→ Cloning $owner/$repo (shallow) into $workdir"
 git "${nogitcfg[@]}" clone --depth=1 "https://github.com/$owner/$repo.git" "$workdir" >/dev/null 2>&1 \
@@ -290,7 +304,7 @@ export CLAUDE_REVIEW_PR_URL=$pr_url
 
 cd "$workdir"
 
-# --no-docker path: run claude on the host. No tmux 3-pane setup —
+# --no-docker path: run claude on the host. No tmux session —
 # the review workflow is one-shot, and the positional-prompt argument
 # works reliably against the host claude binary. This path is unchanged
 # from the pre-container behavior.
@@ -305,7 +319,8 @@ if (( ! use_docker )); then
     exec "${cmd[@]}"
 fi
 
-# Containerized 3-pane tmux flow — mirrors bin/git-feature. Falls back
+# Containerized tmux flow: claude on the left, a container shell on the
+# right. Falls back
 # to plain in-terminal claude-in-docker if tmux isn't available.
 if ! command -v tmux >/dev/null 2>&1; then
     echo "tmux not installed — launching claude-in-docker directly (no panes)" >&2
@@ -317,18 +332,18 @@ fi
 
 # Session name — deterministic per PR, with the mktemp suffix baked in
 # for uniqueness across reruns of the same PR.
-session="review-${repo}-pr${pr}-${workdir##*.}"
+session="review-${repo}-pr${pr}-${tmp_root##*.}"
 session=$(printf '%s' "$session" | tr '.:' '__' | cut -c1-40)
 if tmux has-session -t "$session" 2>/dev/null; then
     session="${session}-$$"
 fi
 
-# Container name includes the workdir basename (which has mktemp's
+# Container name includes the temp root's basename (which has mktemp's
 # random suffix) AND git-review's PID. The PID is belt-and-suspenders
 # against any race where two invocations pick the same suffix, and
 # guarantees `claude-in-docker`'s safety-reap (`docker rm -f`) can
 # never target another live session's container.
-container_name="claude-review-$(basename "$workdir")-$$"
+container_name="claude-review-$(basename "$tmp_root")-$$"
 export CLAUDE_REVIEW_CONTAINER_NAME=$container_name
 
 # inner_cmd — prompt is baked into claude's argv via --prompt-file
@@ -351,7 +366,7 @@ else
     restart_cmd="$restart_inner --continue"
 fi
 
-# Pane 0 launcher: keeps pane alive after claude exits, resets terminal
+# Launcher: keeps the pane alive after claude exits, resets terminal
 # mouse-tracking modes, tears down the whole session on Ctrl-D.
 launch_cmd=$(cat <<EOSH
 { $inner_cmd; }
@@ -381,9 +396,9 @@ else
     printf '\n\033[2m[claude exited cleanly (status 0) — pane kept open.]\033[0m\n'
 fi
 
-printf '\033[2m[dropping to shell. Ctrl-D leaves the shell; the session and other 2 panes stay alive. Prefix+d to detach entirely. To wipe the session: tmux kill-session -t %s]\033[0m\n' '$session'
+printf '\033[2m[dropping to shell. Ctrl-D leaves the shell; the session and the container-shell pane stay alive. Prefix+d to detach entirely. To wipe the session: tmux kill-session -t %s]\033[0m\n' '$session'
 \${SHELL:-/bin/zsh} -l
-printf '\n\033[2m[pane 0 shell exited. Kill entire tmux session (all 3 panes)? y/N default no]\033[0m '
+printf '\n\033[2m[shell exited. Kill the tmux session (both panes)? y/N default no]\033[0m '
 read -t 30 _kill_reply || _kill_reply=n
 if [[ "\$_kill_reply" == [yY]* ]]; then
     tmux kill-session -t '$session' 2>/dev/null || true
@@ -394,25 +409,7 @@ fi
 EOSH
 )
 
-# Pane 1: compose logs with retry loop.
-if [[ -f $workdir/.env.review ]]; then
-    compose_cmd=$(cat <<EOSH
-cd '$workdir'
-while :; do
-    if docker compose --env-file .env.review ps --services --status running 2>/dev/null | grep -q .; then
-        docker compose --env-file .env.review logs -f --tail 200 2>&1 || true
-    else
-        printf '\033[2m[waiting for compose services (project=review-pr-${pr}) — retrying in 3s]\033[0m\n'
-        sleep 3
-    fi
-done
-EOSH
-)
-else
-    compose_cmd="printf '\033[2m[no docker-compose.override.yml in this workdir — nothing to tail]\033[0m\n'; exec \${SHELL:-/bin/zsh} -l"
-fi
-
-# Pane 2: shell inside the running container.
+# Right pane: a shell inside the running container, in the checkout.
 container_shell_cmd=$(cat <<EOSH
 cd '$workdir'
 printf '\033[2mwaiting for container "%s" to start (up to 60s)...\033[0m\n' '$container_name'
@@ -423,22 +420,14 @@ for _ in \$(seq 1 60); do
     sleep 1
 done
 if docker inspect -f '{{.State.Running}}' '$container_name' 2>/dev/null | grep -q true; then
-    docker exec -it '$container_name' bash 2>/dev/null || docker exec -it '$container_name' sh
+    docker exec -it -w '$workdir' '$container_name' bash 2>/dev/null || docker exec -it -w '$workdir' '$container_name' sh
     printf '\n\033[2m[container shell exited — pane kept open]\033[0m\n'
 else
-    printf '\033[2m[container "%s" never came up; falling back to host shell in workdir]\033[0m\n' '$container_name'
+    printf '\033[2m[container "%s" never came up; falling back to host shell in the checkout]\033[0m\n' '$container_name'
 fi
 exec \${SHELL:-/bin/zsh} -l
 EOSH
 )
-
-events_log="${TMPDIR:-/tmp}/git-review-events-$$.log"
-
-# Regex of signals to drop from the monitor. tmux forwards SIGWINCH
-# (28) into containers constantly on pane redraws — docker emits an
-# event=kill for each, drowning out the actually-terminating signals
-# we care about (SIGKILL=9, SIGTERM=15, SIGABRT=6, SIGINT=2, SIGQUIT=3).
-events_noise_re='sig=(1|17|18|20|21|22|23|28)( |$)'
 
 # Paper-trail before handoff.
 cat <<EOF
@@ -447,39 +436,9 @@ cat <<EOF
 → PR URL:          $pr_url
 → Reattach:        tmux attach -t $session
 → Peek read-only:  tmux attach -r -t $session
-→ Events log:      $events_log
 EOF
 
-# Docker events monitor — small strip below the main pane. Streams
-# container die/kill/oom events so a killed claude session is visible
-# immediately with exit code. Persists to $events_log for post-mortem
-# on containers already reaped by --rm.
-#
-# Distinguishing what killed a container:
-#   event=oom             → hit its own cgroup memory limit
-#   event=kill signal=9   → someone sent SIGKILL (docker kill / rm -f)
-#   event=die exit=137    → SIGKILL from any source; check for prior
-#                           oom/kill events on the same container
-monitor_cmd=$(cat <<EOSH
-log='$events_log'
-noise='$events_noise_re'
-printf '\033[2m[docker events — die/kill(term)/oom | log: %s]\033[0m\n' "\$log"
-while :; do
-    docker events \\
-        --filter 'type=container' \\
-        --filter 'event=die' \\
-        --filter 'event=kill' \\
-        --filter 'event=oom' \\
-        --format '{{.Time}} {{.Action}}{{if .Actor.Attributes.signal}} sig={{.Actor.Attributes.signal}}{{end}}{{if .Actor.Attributes.exitCode}} exit={{.Actor.Attributes.exitCode}}{{end}} name={{.Actor.Attributes.name}}' 2>&1 \\
-        | grep --line-buffered -Ev "\$noise" \\
-        | tee -a "\$log" || true
-    printf '\033[2m[events stream ended — reconnecting in 3s]\033[0m\n'
-    sleep 3
-done
-EOSH
-)
-
-# Build the four panes using pane IDs (survives base-index != 0).
+# Pane IDs, not indexes: survives base-index != 0.
 # CRITICAL: pass CLAUDE_REVIEW_* via `-e KEY=VAL`. tmux new-session
 # inherits env from the ATTACHED CLIENT (if we're inside an existing
 # tmux), NOT from the git-review shell running this script. Without
@@ -496,19 +455,13 @@ main_pane=$(tmux new-session -d -s "$session" -c "$workdir" \
     -e "CLAUDE_REVIEW_CACHE_DIR=${CLAUDE_REVIEW_CACHE_DIR:-}" \
     -e "CLAUDE_REVIEW_EXTRA_MOUNTS=${CLAUDE_REVIEW_EXTRA_MOUNTS:-}" \
     -P -F '#{pane_id}' "$launch_cmd")
-compose_pane=$(tmux split-window -h -t "$main_pane" -c "$workdir" -l 40% \
-    -P -F '#{pane_id}' "$compose_cmd")
-shell_pane=$(tmux split-window -v -t "$compose_pane" -c "$workdir" -l 50% \
+shell_pane=$(tmux split-window -h -t "$main_pane" -c "$workdir" -l 40% \
     -P -F '#{pane_id}' "$container_shell_cmd")
-monitor_pane=$(tmux split-window -v -t "$main_pane" -c "$workdir" -l 4 \
-    -P -F '#{pane_id}' "$monitor_cmd")
 
 tmux set-option -t "$session" mouse on 2>/dev/null || true
 tmux set-window-option -t "$main_pane" pane-border-status top 2>/dev/null || true
-tmux select-pane -t "$main_pane"    -T "claude"          2>/dev/null || true
-tmux select-pane -t "$compose_pane" -T "compose logs"    2>/dev/null || true
-tmux select-pane -t "$shell_pane"   -T "container shell" 2>/dev/null || true
-tmux select-pane -t "$monitor_pane" -T "docker events"   2>/dev/null || true
+tmux select-pane -t "$main_pane"  -T "claude"          2>/dev/null || true
+tmux select-pane -t "$shell_pane" -T "container shell" 2>/dev/null || true
 tmux select-pane -t "$main_pane"
 
 # Prompt is baked into claude's argv via --prompt-file (see inner_cmd

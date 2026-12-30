@@ -60,13 +60,20 @@ run+=(-w "$SHOTS" --label "com.claude-shim.parent-pid=$PPID" --entrypoint sh "$I
 # The image's /bin/sh is dash: keep the inner script POSIX.
 exec docker "${run[@]}" -c '
   viewport=$1; shift
-  gw=$(getent hosts host.docker.internal | awk "{print \$1}")
+  # ahostsv4, not hosts: `getent hosts` answers with the IPv6 address when the name has one, and a bare
+  # IPv6 literal makes the MAP rule invalid, so every localhost URL fails with ERR_NAME_NOT_RESOLVED.
+  gw=$(getent ahostsv4 host.docker.internal | awk "NR==1{print \$1}")
+  [ -n "$gw" ] || { echo "chrome-devtools-mcp: host.docker.internal has no IPv4 address; localhost cannot be mapped" >&2; exit 2; }
+  shots=$1; shift
   chrome=$(ls -d /ms-playwright/chromium-*/chrome-linux/chrome | head -n1)
-  # --allow-unrestricted-paths: without it screenshots/snapshots may only be
-  # written to the container'"'"'s /tmp, which nothing on the host can see. The
-  # only writable host path is the screenshots dir, so that is the bound.
+  # --workspace: without it screenshots/snapshots may only be written inside
+  # the roots the client negotiates (the project, mounted read-only here) or
+  # the container'"'"'s /tmp, which nothing on the host can see. The only writable
+  # host path is the screenshots dir, so that is the root.
+  # (--allow-unrestricted-paths is deprecated in 1.16 and did not override a
+  # client that sends roots: every filePath was refused.)
   exec npx -y chrome-devtools-mcp@latest \
-    --headless --isolated --no-usage-statistics --allow-unrestricted-paths \
+    --headless --isolated --no-usage-statistics --workspace "$shots" \
     --executablePath "$chrome" \
     --viewport "$viewport" \
     --chrome-arg=--no-sandbox \
@@ -74,4 +81,4 @@ exec docker "${run[@]}" -c '
     --chrome-arg=--disable-dev-shm-usage \
     --chrome-arg="--host-resolver-rules=MAP localhost $gw" \
     "$@"
-' -- "$VIEWPORT" "$@"
+' -- "$VIEWPORT" "$SHOTS" "$@"
