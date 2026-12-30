@@ -191,6 +191,43 @@ args_var="${name_uc}_DOCKER_ARGS"
 args_val="${!args_var:-}"
 [[ -n "$args_val" ]] && extra+=($args_val)
 
+# A dev server started through this shim listens INSIDE the container. It still
+# prints "ready: http://localhost:5174", which is true in there and nowhere else:
+# no port is published, so the browser on this Mac gets connection refused. An
+# agent reads that line, hands over the URL and then argues about why it is dead
+# (27 Dec: three dead URLs in a row). Say so where the reader is already looking,
+# in the command's own output; a note in the instructions was mostly ignored.
+# stderr only, so a tool whose stdout is parsed is unaffected.
+_looks_like_server() {
+    local a
+    # Installing or building something named like a server is not serving it.
+    for a in "$@"; do
+        case "$a" in
+            add|install|i|remove|rm|update|up|why|build|test|--help|-h|--version) return 1 ;;
+        esac
+    done
+    for a in "$@"; do
+        case "$a" in
+            dev|dev:*|start|start:*|serve|serve:*|preview|preview:*|storybook|vite|http-server|http.server|runserver|uvicorn) return 0 ;;
+        esac
+    done
+    return 1
+}
+_publishes_port() {
+    local a
+    for a in ${extra[@]+"${extra[@]}"}; do
+        case "$a" in -p|-p?*|--publish|--publish=*|-P|--publish-all) return 0 ;; esac
+    done
+    return 1
+}
+if _looks_like_server "$@" && ! _publishes_port; then
+    cat >&2 <<EOF
+$self(shim): WARNING: this runs in a container with no published ports. If it starts a web server, its "http://localhost:PORT" will NOT open in a browser on this Mac.
+$self(shim): Use the project's own compose stack if it has one. Otherwise publish the port: DOCKER_SHIM_ARGS='-p 127.0.0.1:PORT:PORT' $self … and make the server listen on 0.0.0.0.
+$self(shim): Before giving anyone the URL, check from the Mac that it loads: curl -I http://localhost:PORT
+EOF
+fi
+
 run=(run --rm -i)
 [[ -t 0 && -t 1 ]] && run+=(-t)               # a TTY when interactive (REPLs)
 uid_gid="$(id -u):$(id -g)"
