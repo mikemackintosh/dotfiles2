@@ -98,9 +98,14 @@ add_key() {   # TYPE MAT NAME SERVED VAULT ID
     local fpline
     printf '%s %s %s\n' "$1" "$2" "$3" >"$TMP/key.pub"
     fpline="$(ssh-keygen -lf "$TMP/key.pub" 2>/dev/null || true)"
-    K_TYPE+=("$1"); K_MAT+=("$2"); K_NAME+=("${3:-(unnamed $1 key)}")
+    K_TYPE+=("$1"); K_MAT+=("$2")
     K_BITS+=("${fpline%% *}")
-    fpline=${fpline#* }; K_FP+=("${fpline%% *}")
+    fpline=${fpline#* }; fpline=${fpline%% *}; K_FP+=("$fpline")
+    # The agent can report a key with no title. Fall back to the one agent.toml
+    # recorded, then to the fingerprint, so two such keys stay distinct.
+    local name=$3
+    [[ -n $name ]] || name="$(toml_title "$fpline")"
+    K_NAME+=("${name:-unnamed $(short_type "$1") key (${fpline:0:15})}")
     K_SERVED+=("$4"); K_VAULT+=("$5"); K_ID+=("$6")
 }
 
@@ -193,7 +198,7 @@ load_vault_keys() {
         fi
         type=${pub%% *}; mat=${pub#* }; mat=${mat%% *}
         if idx="$(key_index "$mat")"; then
-            K_VAULT[$idx]=$vault; K_ID[$idx]=$id
+            K_VAULT[$idx]=$vault; K_ID[$idx]=$id; K_NAME[$idx]=$title
         else
             add_key "$type" "$mat" "$title" 0 "$vault" "$id"
         fi
@@ -238,7 +243,19 @@ toml_items() {
     [[ -f $AGENT_TOML ]] || return 0
     sed -n -e 's/^[[:space:]]*item[[:space:]]*=[[:space:]]*"[^"]*"[[:space:]]*#[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1/p' \
            -e 't' \
-           -e 's/^[[:space:]]*item[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$AGENT_TOML"
+           -e 's/^[[:space:]]*item[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$AGENT_TOML" \
+        | sed 's/ \[SHA256:[^]]*\]$//'
+}
+
+# Title write_toml recorded next to fingerprint $1, or nothing.
+toml_title() {
+    [[ -n $1 && -f $AGENT_TOML ]] || return 0
+    toml_comments | awk -v fp=" [$1]" '
+        { at = index($0, fp) } at { print substr($0, 1, at - 1); exit }'
+}
+
+toml_comments() {
+    sed -n 's/^[[:space:]]*item[[:space:]]*=[[:space:]]*"[^"]*"[[:space:]]*#[[:space:]]*//p' "$AGENT_TOML"
 }
 
 toml_ids() {
@@ -493,7 +510,7 @@ write_toml() {   # ordered indices...
             # the item is renamed, and 1Password ignores a non-match silently,
             # so the agent just goes empty. The title rides along as a comment.
             if [[ -n ${K_ID[$i]} ]]; then
-                printf '\n[[ssh-keys]]\nitem = "%s"   # %s\n' "${K_ID[$i]}" "${K_NAME[$i]}"
+                printf '\n[[ssh-keys]]\nitem = "%s"   # %s [%s]\n' "${K_ID[$i]}" "${K_NAME[$i]}" "${K_FP[$i]}"
                 continue
             fi
             printf '\n[[ssh-keys]]\nitem = "%s"\n' "${K_NAME[$i]}"
@@ -592,6 +609,43 @@ describe_identity() {   # LABEL FILE -> 0 ok, 1 problem
     return $rc
 }
 
+# First concrete name on each Host line; patterns cannot be resolved.
+ssh_config_hosts() {
+    awk 'tolower($1)=="host" { for (i = 2; i <= NF; i++) if ($i !~ /[*?!]/) { print $i; break } }' \
+        "$HOME/.ssh/config" 2>/dev/null || true
+}
+
+# Why ssh would have no key for HOST, or nothing when it has one.
+host_key_problem() {
+    local cfg agent only file pub pins=""
+    cfg="$(ssh -G "$1" 2>/dev/null </dev/null)" || { echo "ssh cannot parse its config (try: ssh -G $1)"; return 0; }
+    agent="$(sed -n 's/^identityagent //p' <<<"$cfg")"
+    only="$(sed -n 's/^identitiesonly //p' <<<"$cfg")"
+    if [[ $agent != none ]]; then
+        # Without IdentitiesOnly every agent key is offered, pins or not. With
+        # the agent down, or a different agent, there is nothing to compare.
+        [[ $only == yes ]] || return 0
+        (( ${#K_MAT[@]} )) || return 0
+        [[ -z $agent || $agent == SSH_AUTH_SOCK || $agent == "$SOCK" ]] || return 0
+    fi
+    while IFS= read -r file; do
+        [[ -n $file ]] || continue
+        file=${file/#\~/$HOME}
+        if [[ -r $file ]] && head -n1 "$file" | grep -q 'PRIVATE KEY'; then return 0; fi
+        if [[ $agent != none ]]; then
+            for pub in "$file" "$file.pub"; do
+                [[ -r $pub ]] && key_index "$(cut -d' ' -f2 "$pub")" >/dev/null && return 0
+            done
+        fi
+        pins="$pins ${file/#$HOME/$TILDE}"
+    done < <(sed -n 's/^identityfile //p' <<<"$cfg")
+    if [[ $agent == none ]]; then
+        echo "agent is off (IdentityAgent none) and no private key at:$pins"
+    else
+        echo "IdentitiesOnly limits it to keys that are neither on disk nor in the agent:$pins"
+    fi
+}
+
 cmd_status() {
     local failed=0
     step "Identity"
@@ -612,44 +666,32 @@ cmd_status() {
 
     step "Key order"
     if [[ -f $AGENT_TOML ]]; then
-        local first item missing=0
-        first="$(toml_items | head -1)"
-        while IFS= read -r item; do
-            [[ -n $item ]] || continue
-            if (( ${#K_NAME[@]} )) && ! printf '%s\n' "${K_NAME[@]}" | grep -qxF "$item"; then
-                warn "agent.toml lists \"$item\" but the agent does not offer it (renamed or deleted?)"; missing=1
-            fi
-        done < <(toml_items)
-        (( missing )) && failed=1
-        ok "agent.toml pins $(toml_items | grep -c .) key(s), \"$first\" first"
+        # Count, not names: the agent need not report titles, and it never
+        # reports item IDs. It leaves out an entry that matches nothing.
+        local listed; listed="$(toml_items | grep -c . || true)"
+        if (( ${#K_NAME[@]} == 0 )); then
+            info "agent.toml lists $listed key(s)"
+        elif (( ${#K_NAME[@]} < listed )); then
+            warn "agent.toml lists $listed key(s) but the agent serves ${#K_NAME[@]} — an item was deleted or renamed. Run: git-identity base"; failed=1
+        else
+            ok "agent.toml lists $listed key(s); the agent offers ${K_NAME[0]} first"
+        fi
     elif (( ${#K_NAME[@]} )); then
         info "no agent.toml — 1Password offers all ${#K_NAME[@]} keys in its own order; \"${K_NAME[0]}\" goes first"
         info "  pin the order: git-identity base"
     fi
-    # IdentitiesOnly with no IdentityFile in the same Host block: ssh offers
-    # only default key files, none of which exist here, so it offers nothing.
-    local host
+    # Judge each host by what ssh resolves for it, not by the raw lines: a
+    # pinned key file on disk works without the agent, and a host with no pin
+    # still gets the default ~/.ssh/id_* files.
+    local host verdict hosts=0 bad=0
     while IFS= read -r host; do
         [[ -n $host ]] || continue
-        warn "~/.ssh/config: Host $host sets IdentitiesOnly without an IdentityFile — ssh offers no key at all there"; failed=1
-    done < <(awk '
-        tolower($1)=="host" { if (only && !file) print h; h=$2; only=0; file=0; next }
-        tolower($1)=="identitiesonly" && tolower($2)=="yes" { only=1 }
-        tolower($1)=="identityfile" { file=1 }
-        END { if (only && !file) print h }' "$HOME/.ssh/config" 2>/dev/null)
-    if grep -qs '^[[:space:]]*IdentityFile' "$HOME/.ssh/config"; then
-        local pub
-        while IFS= read -r pub; do
-            pub=${pub/#\~/$HOME}
-            [[ -r $pub ]] || { warn "~/.ssh/config names $pub, which does not exist — with IdentitiesOnly that blocks every push"; failed=1; continue; }
-            # A pin left behind after switching keys: ssh cannot find it in
-            # the agent, falls back to reading the .pub as a private key, and
-            # fails with "UNPROTECTED PRIVATE KEY FILE".
-            if (( ${#K_MAT[@]} )) && ! key_index "$(cut -d' ' -f2 "$pub")" >/dev/null; then
-                warn "~/.ssh/config pins $pub, a key the agent does not serve — re-pin it, or drop the pin and let agent.toml decide"; failed=1
-            fi
-        done < <(sed -n 's/^[[:space:]]*IdentityFile[[:space:]]*//p' "$HOME/.ssh/config")
-    fi
+        hosts=$(( hosts + 1 ))
+        verdict="$(host_key_problem "$host")"
+        [[ -z $verdict ]] || { warn "~/.ssh/config: Host $host — $verdict"; bad=1; }
+    done < <(ssh_config_hosts)
+    if (( bad )); then failed=1
+    elif (( hosts )); then ok "~/.ssh/config: all $hosts host(s) have a key to offer"; fi
 
     return $failed
 }
@@ -752,6 +794,13 @@ cmd_pick() {   # SCOPE [DIR]
             [[ -n $keep ]] && while IFS= read -r i; do order+=("$i"); done <<<"$keep"
         fi
     fi
+
+    # An entry with no ID and no real title matches nothing, and an agent.toml
+    # that matches nothing empties the agent.
+    for i in "${order[@]-}"; do
+        [[ -n $i && -z ${K_ID[$i]} && ${K_NAME[$i]} == "unnamed "* ]] || continue
+        die "cannot name ${K_FP[$i]} in agent.toml without the vault (${VAULT_ERR:-no matching item}) — sign in with op and rerun"
+    done
 
     step "Plan"
     if [[ $scope == base ]]; then

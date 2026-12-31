@@ -93,10 +93,11 @@ not registered under GitHub → Settings → SSH keys → Authentication.
 `git-identity status` is what `install.sh --check` runs. It reports each
 identity with the *name* of the key it signs with and whether the agent
 currently offers it, every overlay `includeIf` declares, `agent.toml`'s
-order, and any `IdentityFile` in `~/.ssh/config` that points at a file
-that is not there or at a key the agent does not serve (a pin left over
-from a previous key: ssh reads the `.pub` as a private key and fails with
-`UNPROTECTED PRIVATE KEY FILE`). Exit 1 on any of those.
+order, and any host in `~/.ssh/config` left with no key to offer. Hosts are
+judged by what `ssh -G` resolves, so a private key on disk counts even when
+the agent does not serve it, and so do the default `~/.ssh/id_*` files. A key
+the agent reports without a title shows by fingerprint until
+`git-identity base` records its title in `agent.toml`. Exit 1 on trouble.
 
 ## Two Macs, one 1Password account
 

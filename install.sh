@@ -862,9 +862,8 @@ check() {
 
     step "Git identity"
     local priv="$HOME/.private/gitconfig"
-    if [[ -f "$HOME/.config/1Password/ssh/agent.toml" ]]; then
-        ok "agent.toml pins the key order"
-    else
+    # The "Key order" step below reports the pinned case.
+    if [[ ! -f "$HOME/.config/1Password/ssh/agent.toml" ]]; then
         warn "no agent.toml — a read-only deploy key can win the push. Run: git-identity base"
         failed=1
     fi
