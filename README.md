@@ -697,6 +697,11 @@ gx terraform plan             # anything else that needs the credential
 `authorized_user` file `gcloud auth application-default login` writes. An
 optional `project` field becomes the default project.
 
+Set `GCLOUD_OP_DEFAULT=<vault>/<name>` in `~/.private/gcloud.zsh` and the first
+`gcloud` or `gx` in a shell loads that account by itself. `guse -` opts the
+shell out. Use a service-account key if you can: an `authorized_user` file on a
+Workspace account still hits Google's session expiry, and its password prompt.
+
 #### `kuse` + `kclusters` — per-cluster kubeconfig from 1Password
 
 `kube/config.tpl` is a kubeconfig whose every value is an `op://` reference, so
