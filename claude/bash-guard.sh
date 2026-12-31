@@ -30,6 +30,17 @@ decide() { # decide <deny|ask> <reason>
   exit 0
 }
 
+# ── Files that hold live credentials ─────────────────────────────────────────────────────
+
+# Crush keeps its OAuth access and refresh tokens beside its settings, as one long JSON line, so
+# ANY match in a grep prints all of them into the transcript. That happened: a search for a model
+# name leaked two sets of refresh tokens. Matched against the raw command, not $bare, because a
+# quoted path reads the file just as well. A guard against accidents, not against intent: a
+# recursive search from $HOME still gets past it.
+if grep -Eiq "share/crush(/|[^a-z0-9_-]|$)" <<<"$cmd"; then
+  decide deny "~/.local/share/crush holds live OAuth tokens on one line, so any match prints them all. Do not read, search or copy it. For a Crush setting, read ~/.config/crush/crush.json or ask."
+fi
+
 # ── Always wrong, because a clean alternative exists ────────────────────────────────────
 
 # `git stash` — it moves work somewhere you will forget to look. Git is already the backup.
